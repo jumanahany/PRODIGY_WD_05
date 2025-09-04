@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Modern Weather App</title>
+<style>
+  body {
+    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  h1 {
+    margin-top: 20px;
+    font-size: 2.5em;
+    text-align: center;
+  }
+
+  .weather-card {
+    background: linear-gradient(145deg, #4facfe, #00f2fe);
+    padding: 25px;
+    border-radius: 20px;
+    margin-top: 30px;
+    width: 350px;
+    text-align: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .weather-card h2 {
+    margin: 10px 0;
+    font-size: 1.8em;
+  }
+
+  .location {
+    font-size: 1.2em;
+    margin-bottom: 10px;
+    opacity: 0.9;
+  }
+
+  .weather-icon {
+    width: 150px;        /* bigger container */
+    height: 150px;       /* bigger container */
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 20px 0;
+    font-size: 80px;     /* larger emoji icon */
+  }
+
+  .weather-info p {
+    margin: 5px 0;
+    font-size: 1.1em;
+  }
+
+  @media(max-width: 400px){
+    .weather-card {
+      width: 90%;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>🌤 Modern Weather App</h1>
+
+<div class="weather-card" id="weather">
+  <p>Fetching weather...</p>
+</div>
+
+<script>
+// Map weather codes to description and emoji icon
+function weatherCodeToInfo(code) {
+  const mapping = {
+    0: {desc:"Clear sky", icon:"☀️"},
+    1: {desc:"Mainly clear", icon:"🌤️"},
+    2: {desc:"Partly cloudy", icon:"⛅"},
+    3: {desc:"Overcast", icon:"☁️"},
+    45: {desc:"Fog", icon:"🌫️"},
+    48: {desc:"Depositing rime fog", icon:"🌫️"},
+    51: {desc:"Light drizzle", icon:"🌦️"},
+    53: {desc:"Moderate drizzle", icon:"🌦️"},
+    55: {desc:"Dense drizzle", icon:"🌧️"},
+    61: {desc:"Light rain", icon:"🌧️"},
+    63: {desc:"Moderate rain", icon:"🌧️"},
+    65: {desc:"Heavy rain", icon:"🌧️"},
+    71: {desc:"Light snow", icon:"❄️"},
+    73: {desc:"Moderate snow", icon:"❄️"},
+    75: {desc:"Heavy snow", icon:"❄️"},
+    80: {desc:"Rain showers", icon:"🌦️"},
+    81: {desc:"Heavy rain showers", icon:"🌧️"},
+    95: {desc:"Thunderstorm", icon:"⛈️"},
+  };
+  return mapping[code] || {desc:"Unknown", icon:"❓"};
+}
+
+// Display weather info in the card
+function displayWeather(city, country, temp, wind, condition, icon) {
+  document.getElementById('weather').innerHTML = `
+    <div class="location">${city}, ${country}</div>
+    <div class="weather-icon">${icon}</div>
+    <div class="weather-info">
+      <p><strong>Temperature:</strong> ${temp}°C</p>
+      <p><strong>Condition:</strong> ${condition}</p>
+      <p><strong>Wind:</strong> ${wind} m/s</p>
+    </div>
+  `;
+}
+
+// Fetch weather from Open-Meteo
+function getWeather(lat, lon, city, country) {
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`)
+    .then(res => res.json())
+    .then(data => {
+      const temp = data.current_weather.temperature;
+      const wind = data.current_weather.windspeed;
+      const code = data.current_weather.weathercode;
+      const info = weatherCodeToInfo(code);
+      displayWeather(city, country, temp, wind, info.desc, info.icon);
+    })
+    .catch(() => document.getElementById('weather').innerHTML = "<p>Unable to fetch weather.</p>");
+}
+
+// Reverse geocode to get city & country
+function getCityCountry(lat, lon) {
+  fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`)
+    .then(res => res.json())
+    .then(data => {
+      const city = data.address.city || data.address.town || data.address.village || "Unknown";
+      const country = data.address.country || "Unknown";
+      getWeather(lat, lon, city, country);
+    })
+    .catch(() => getWeather(lat, lon, "Unknown", "Unknown"));
+}
+
+// Get user's location
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(
+    position => getCityCountry(position.coords.latitude, position.coords.longitude),
+    () => document.getElementById('weather').innerHTML = "<p>Location access denied.</p>"
+  );
+} else {
+  document.getElementById('weather').innerHTML = "<p>Geolocation not supported.</p>";
+}
+</script>
+
+</body>
+</html>
